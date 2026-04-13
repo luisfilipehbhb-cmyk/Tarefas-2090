@@ -1,0 +1,1860 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tarefas</title>
+    <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#1a1a1a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Tarefas" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* Bloqueia pull-to-refresh */
+    html { overscroll-behavior-y: none; }
+
+
+    :root {
+      --bg: #f9f8f6;
+      --surface: #ffffff;
+      --red: #e84040;
+      --red-soft: #ffffff;
+      --red-border: #ffd6d6;
+      --green: #2e9e5b;
+      --green-soft: #f0fdf4;
+      --green-border: #c3f0d5;
+      --text: #1a1a1a;
+      --muted: #b0b0b0;
+    }
+
+    html, body {
+      height: 100%; width: 100%;
+      background: var(--bg);
+      font-family: 'DM Sans', sans-serif;
+      color: var(--text);
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+      overflow: hidden;
+    }
+
+    .layout { display: flex; flex-direction: column; height: 100vh; }
+
+    /* ── HEADER ── */
+    header { padding: 52px 24px 0; background: var(--bg); flex-shrink: 0; }
+    .header-row {
+      display: flex; align-items: flex-end;
+      justify-content: space-between; margin-bottom: 18px;
+    }
+    header h1 {
+      font-family: 'DM Serif Display', serif;
+      font-size: 30px; font-weight: 400; letter-spacing: -0.5px;
+    }
+    #clear-btn, #grade-btn {
+      background: var(--surface); border: 1.5px solid #e8e8e8;
+      border-radius: 50px; padding: 7px 14px;
+      font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 5px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.06); transition: transform 0.12s;
+    }
+    #clear-btn { color: var(--green); }
+    #grade-btn { color: var(--muted); }
+    #grade-btn.active { color: var(--text); border-color: #c8c8c8; background: #f0eeeb; }
+    #clear-btn:active, #grade-btn:active { transform: scale(0.93); }
+    #export-btn, #import-btn, #edit-btn, #delete-btn {
+      background: var(--surface); border: 1.5px solid #e8e8e8;
+      border-radius: 50px; padding: 7px 14px;
+      font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 5px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.06); transition: transform 0.12s;
+      color: var(--muted);
+    }
+    #export-btn:active, #import-btn:active, #edit-btn:active, #delete-btn:active { transform: scale(0.93); }
+    #export-btn { color: #2563eb; }
+
+    /* ── EMOJI SORT ── */
+    #emoji-sort-btn {
+      background: var(--surface); border: 1.5px solid #e8e8e8;
+      border-radius: 50px; padding: 7px 14px;
+      font-size: 14px; cursor: pointer;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.06); transition: transform 0.12s;
+    }
+    #emoji-sort-btn:active { transform: scale(0.93); }
+    #emoji-sort-panel {
+      display: none;
+      position: absolute; top: calc(100% + 8px); right: 0;
+      background: #fff; border-radius: 14px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.14);
+      padding: 10px 12px; gap: 8px;
+      flex-direction: row;
+      z-index: 200;
+      white-space: nowrap;
+    }
+    #emoji-sort-panel.show { display: flex; }
+    .emoji-sort-chip {
+      font-size: 22px; background: #f5f5f5; border: 1.5px solid #e8e8e8;
+      border-radius: 50px; padding: 6px 10px;
+      cursor: pointer; transition: transform 0.12s, background 0.12s;
+      line-height: 1;
+    }
+    .emoji-sort-chip:active { transform: scale(0.88); }
+    .emoji-sort-chip.active { background: var(--text); border-color: var(--text); }
+    #import-btn { color: #7c3aed; }
+    #edit-btn { color: #d97706; }
+    #delete-btn { color: var(--red); }
+
+    /* ── EDIT MODAL ── */
+    #edit-modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.22);
+      z-index: 100; display: flex; align-items: flex-end;
+      opacity: 0; pointer-events: none; transition: opacity 0.22s;
+    }
+    #edit-modal-backdrop.show { opacity: 1; pointer-events: all; }
+    #edit-modal-backdrop .modal { transform: translateY(40px); transition: transform 0.26s cubic-bezier(0.4,0,0.2,1); }
+    #edit-modal-backdrop.show .modal { transform: translateY(0); }
+
+    /* ── DELETE CONFIRM MODAL ── */
+    #delete-modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.22);
+      z-index: 100; display: flex; align-items: flex-end;
+      opacity: 0; pointer-events: none; transition: opacity 0.22s;
+    }
+    #delete-modal-backdrop.show { opacity: 1; pointer-events: all; }
+    #delete-modal-backdrop .modal { transform: translateY(40px); transition: transform 0.26s cubic-bezier(0.4,0,0.2,1); }
+    #delete-modal-backdrop.show .modal { transform: translateY(0); }
+    .delete-confirm-text { font-size: 14px; color: #555; margin-bottom: 18px; line-height: 1.5; }
+    .delete-task-name { font-weight: 600; color: var(--text); }
+    .delete-btn-row { display: flex; gap: 10px; }
+    .delete-cancel-btn {
+      flex: 1; padding: 14px; border-radius: 50px;
+      border: 1.5px solid #e8e8e8; background: var(--surface);
+      font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 500;
+      cursor: pointer; color: var(--muted); transition: transform 0.12s;
+    }
+    .delete-cancel-btn:active { transform: scale(0.97); }
+    .delete-confirm-btn {
+      flex: 1; padding: 14px; border-radius: 50px; background: var(--red);
+      border: none; color: #fff; font-family: 'DM Sans', sans-serif;
+      font-size: 15px; font-weight: 500; cursor: pointer; transition: transform 0.12s;
+    }
+    .delete-confirm-btn:active { transform: scale(0.97); }
+
+
+    /* ── TABS ── */
+    .tabs-scroll { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
+    .tabs-scroll::-webkit-scrollbar { display: none; }
+    .tab {
+      flex-shrink: 0; padding: 7px 16px; border-radius: 50px;
+      font-size: 13px; font-weight: 500; background: transparent;
+      border: 1.5px solid #e0e0e0; color: var(--muted);
+      cursor: pointer; transition: all 0.18s; white-space: nowrap;
+    }
+    .tab.active { background: var(--text); border-color: var(--text); color: #fff; }
+    .tab-add {
+      flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%;
+      border: 1.5px dashed #c8c8c8; background: transparent; color: var(--muted);
+      font-size: 20px; line-height: 1;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .tab-add:active { transform: scale(0.9); }
+    /* ── CAT AVATARS ── */
+    .cat-avatars {
+      display: flex; gap: 23px; padding: 10px 4px 0;
+      overflow-x: auto; scrollbar-width: none;
+    }
+    .cat-avatars::-webkit-scrollbar { display: none; }
+    .cat-avatar-wrap {
+      display: flex; flex-direction: column; align-items: center;
+      gap: 6px; flex-shrink: 0; cursor: pointer;
+    }
+    .cat-avatar {
+      width: 74px; height: 74px; border-radius: 50%;
+      background: #e8e8e8;
+      border: 2.5px solid #e0e0e0;
+      overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      transition: border-color 0.18s, transform 0.13s;
+      position: relative;
+    }
+    .cat-avatar-wrap.active .cat-avatar {
+      border-color: var(--text);
+    }
+    .cat-avatar:active { transform: scale(0.91); }
+    .cat-avatar img {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+    .cat-avatar-ghost {
+      opacity: 0.35;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .cat-avatar-label {
+      font-size: 17px; font-weight: 500; color: var(--muted);
+      max-width: 88px; text-align: center;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .cat-avatar-wrap.active .cat-avatar-label { color: var(--text); font-weight: 600; }
+
+    .dots { display: flex; gap: 5px; justify-content: center; padding: 10px 0 6px; }
+    .dot { width: 5px; height: 5px; border-radius: 50%; background: #d8d8d8; transition: all 0.2s; }
+    .dot.active { background: var(--text); width: 16px; border-radius: 3px; }
+
+    /* ── CAROUSEL ── */
+    .carousel-outer { flex: 1; min-height: 0; overflow: hidden; }
+    .carousel-track {
+      display: flex; height: 100%;
+      transition: transform 0.32s cubic-bezier(0.4,0,0.2,1);
+      will-change: transform;
+    }
+    .page {
+      flex-shrink: 0; width: 100vw; height: 100%;
+      overflow-y: auto; overflow-x: hidden;
+      padding: 28px 20px 150px;
+      display: block;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .page .task { margin-bottom: 10px; }
+    .page::-webkit-scrollbar { display: none; }
+
+    /* ── TASK ── */
+    .task {
+      border-radius: 14px;
+      border: 1.5px solid var(--red-border);
+      background: var(--red-soft);
+      user-select: none; -webkit-user-select: none;
+      transition: background 0.22s, border-color 0.22s;
+      animation: slideIn 0.2s ease;
+      overflow: hidden;
+      position: relative;
+    }
+    .task.done { background: var(--green-soft); border-color: var(--green-border); }
+
+    /* last action highlights */
+    .task.last-done {
+      border-color: #1a7a40;
+      border-width: 2.5px;
+      background: #e4f7ec;
+    }
+    .task.last-done .task-label { color: #1a7a40; opacity: 1; }
+    .task.last-done .task-check { background: #1a7a40; border-color: #1a7a40; }
+
+    .task.last-undone {
+      border-color: #b81c1c;
+      border-width: 2.5px;
+      background: #ffffff;
+    }
+    .task.last-undone .task-label { color: #b81c1c; }
+    .task.last-undone .task-check { border-color: #b81c1c; }
+
+    /* ── TASK MAIN ROW ── */
+    .task-main {
+      display: flex; align-items: center;
+      gap: 14px; padding: 15px 17px;
+      /* This whole row is the "text area" click target */
+      cursor: pointer;
+    }
+    .task-check {
+      width: 22px; height: 22px; border-radius: 50%;
+      border: 2px solid var(--red); flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.22s, border-color 0.22s;
+      pointer-events: none; /* handled by parent */
+    }
+    .task.done .task-check { background: var(--green); border-color: var(--green); }
+    .task-check svg { opacity: 0; transform: scale(0.5); transition: opacity 0.2s, transform 0.2s; }
+    .task.done .task-check svg { opacity: 1; transform: scale(1); }
+    .task-label {
+      font-size: 15px; font-weight: 400; color: var(--red);
+      transition: color 0.22s; flex: 1; line-height: 1.4;
+      pointer-events: none; white-space: pre-wrap;
+    }
+    .heart-secret { transition: opacity 0.3s ease; }
+    .task-link {
+      color: #2563eb; text-decoration: underline;
+      text-underline-offset: 2px; word-break: break-all;
+      display: inline-block; max-width: 100%;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      vertical-align: bottom; pointer-events: all;
+    }
+    .task.done .task-link { color: var(--green); }
+    .task.done .task-label { color: var(--green); text-decoration: line-through; opacity: 0.7; }
+
+    /* ── PHOTO ICON ZONE (always visible, right side) ── */
+    .task-photo-zone {
+      position: absolute;
+      right: 0; top: 0; bottom: 0;
+      width: 52px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      z-index: 2;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* always add right padding so text never overlaps the icon */
+    .task-main { padding-right: 56px; }
+
+    /* ghost icon — no photo yet */
+    .photo-icon-ghost {
+      opacity: 0.13;
+      transition: opacity 0.15s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .task-photo-zone:active .photo-icon-ghost { opacity: 0.28; }
+
+    /* thumbnail — has photo */
+    .task-thumb {
+      width: 36px; height: 36px;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 7px rgba(0,0,0,0.16);
+      border: 1.5px solid rgba(255,255,255,0.7);
+      transition: transform 0.13s;
+    }
+    .task-photo-zone:active .task-thumb { transform: scale(0.91); }
+    .task-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* hold ring — anchored to the photo zone */
+    .hold-ring {
+      position: absolute; top: 50%; right: 26px;
+      transform: translate(50%, -50%) scale(0);
+      width: 44px; height: 44px; border-radius: 50%;
+      border: 2px solid rgba(0,0,0,0.18);
+      pointer-events: none; opacity: 0;
+    }
+    .hold-ring.go { animation: holdExpand 0.55s ease forwards; }
+    @keyframes holdExpand {
+      0%   { transform: translate(50%,-50%) scale(0.3); opacity: 0.55; }
+      100% { transform: translate(50%,-50%) scale(1.9); opacity: 0; }
+    }
+    #photo-viewer {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.9);
+      z-index: 200;
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.22s;
+    }
+    #photo-viewer.show { opacity: 1; pointer-events: all; }
+    #photo-viewer img {
+      max-width: 94vw; max-height: 82vh;
+      border-radius: 16px; object-fit: contain;
+      transform: scale(0.88);
+      transition: transform 0.26s cubic-bezier(0.34,1.56,0.64,1);
+      box-shadow: 0 28px 80px rgba(0,0,0,0.55);
+      display: block;
+    }
+    #photo-viewer.show img { transform: scale(1); }
+    #photo-viewer-close {
+      position: absolute; top: 52px; right: 22px;
+      width: 36px; height: 36px; border-radius: 50%;
+      background: rgba(255,255,255,0.15); border: none;
+      color: #fff; font-size: 18px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+
+    /* hold ring */
+    .hold-ring {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%,-50%) scale(0);
+      width: 54px; height: 54px; border-radius: 50%;
+      border: 2.5px solid rgba(0,0,0,0.12);
+      pointer-events: none; opacity: 0;
+    }
+    .hold-ring.go { animation: holdExpand 0.55s ease forwards; }
+    @keyframes holdExpand {
+      0%   { transform: translate(-50%,-50%) scale(0.3); opacity: 0.5; }
+      100% { transform: translate(-50%,-50%) scale(1.8); opacity: 0; }
+    }
+
+    .empty {
+      text-align: center; padding: 50px 20px 0;
+      color: var(--muted); font-size: 14px; font-weight: 300; line-height: 1.7;
+    }
+    .empty-icon { font-size: 28px; display: block; margin-bottom: 8px; }
+
+    /* ── ADD BAR ── */
+    #add-bar {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      padding: 14px 20px 32px;
+      background: linear-gradient(to top, var(--bg) 60%, transparent);
+      display: flex; gap: 10px; align-items: center; z-index: 20;
+    }
+    #new-task {
+      flex: 1; background: var(--surface); border: 1.5px solid #e8e8e8;
+      border-radius: 20px; padding: 13px 18px;
+      font-family: 'DM Sans', sans-serif; font-size: 15px; color: var(--text);
+      outline: none; -webkit-appearance: none; transition: border-color 0.18s;
+      resize: none; overflow-y: hidden; line-height: 1.4; min-height: 48px;
+    }
+    #add-bar { align-items: flex-end; }
+    #new-task::placeholder { color: #c0c0c0; }
+    #new-task:focus { border-color: #c0c0c0; }
+    #add-btn {
+      width: 48px; height: 48px; border-radius: 50%;
+      background: var(--text); border: none; color: #fff; font-size: 26px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; flex-shrink: 0; transition: transform 0.12s;
+    }
+    #add-btn:active { transform: scale(0.9); }
+
+    /* ── ADD TASK MODAL ── */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.22);
+      z-index: 100; display: flex; align-items: flex-end;
+      opacity: 0; pointer-events: none; transition: opacity 0.22s;
+    }
+    .modal-backdrop.show { opacity: 1; pointer-events: all; }
+    .modal {
+      background: var(--surface); border-radius: 24px 24px 0 0;
+      padding: 28px 24px 40px; width: 100%;
+      transform: translateY(40px);
+      transition: transform 0.26s cubic-bezier(0.4,0,0.2,1);
+    }
+    .modal-backdrop.show .modal { transform: translateY(0); }
+    .modal h3 { font-family: 'DM Serif Display', serif; font-size: 22px; font-weight: 400; margin-bottom: 18px; }
+    .modal-input {
+      width: 100%; background: var(--bg); border: 1.5px solid #e8e8e8;
+      border-radius: 12px; padding: 13px 16px;
+      font-family: 'DM Sans', sans-serif; font-size: 15px; color: var(--text);
+      outline: none; -webkit-appearance: none; margin-bottom: 14px;
+    }
+    .modal-input:focus { border-color: #c0c0c0; }
+    .section-label {
+      font-size: 11px; font-weight: 500; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 10px;
+    }
+    .modal-cats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .modal-cat-chip {
+      padding: 7px 14px; border-radius: 50px; font-size: 13px; font-weight: 500;
+      border: 1.5px solid #e0e0e0; background: transparent; color: var(--muted);
+      cursor: pointer; transition: all 0.15s;
+    }
+    .modal-cat-chip.selected { background: var(--text); border-color: var(--text); color: #fff; }
+    .modal-cat-chip.new-chip { border-style: dashed; color: var(--text); border-color: #c0c0c0; }
+    .new-cat-row { display: flex; gap: 8px; margin-bottom: 16px; }
+    .new-cat-input {
+      flex: 1; background: var(--bg); border: 1.5px solid #e8e8e8; border-radius: 12px;
+      padding: 11px 14px; font-family: 'DM Sans', sans-serif; font-size: 14px; color: var(--text);
+      outline: none; -webkit-appearance: none;
+    }
+    .new-cat-input:focus { border-color: #b0b0b0; }
+    .new-cat-ok {
+      padding: 11px 18px; border-radius: 12px; background: var(--text);
+      border: none; color: #fff; font-family: 'DM Sans', sans-serif;
+      font-size: 14px; font-weight: 500; cursor: pointer;
+    }
+    .modal-confirm {
+      width: 100%; padding: 15px; border-radius: 50px; background: var(--text);
+      border: none; color: #fff; font-family: 'DM Sans', sans-serif;
+      font-size: 15px; font-weight: 500; cursor: pointer; transition: transform 0.12s;
+    }
+    .modal-confirm:active { transform: scale(0.97); }
+
+    /* ── DATE PICKER ── */
+    .date-picker-row {
+      display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;
+    }
+    .date-chip {
+      display: flex; align-items: center; gap: 5px;
+      padding: 7px 14px; border-radius: 50px; font-size: 13px; font-weight: 500;
+      border: 1.5px solid #e0e0e0; background: transparent; color: var(--muted);
+      cursor: pointer; transition: all 0.15s; font-family: 'DM Sans', sans-serif;
+    }
+    .date-chip.selected { background: var(--text); border-color: var(--text); color: #fff; }
+    .date-chip-clear { border-color: #ffd6d6; color: var(--red); }
+    .date-chip-clear.selected { background: var(--red); border-color: var(--red); color: #fff; }
+    .date-preview {
+      font-size: 13px; color: #555; margin-bottom: 14px;
+      padding: 8px 14px; background: #f5f5f5; border-radius: 10px;
+    }
+    /* task com data urgente: borda esquerda destacada */
+    .task.urgent {
+      border-left: 4px solid #e84040;
+    }
+    .task.urgent-tomorrow {
+      border-left: 4px solid #f59e0b;
+    }
+    .task-date-badge {
+      display: inline-block; font-size: 11px; font-weight: 600;
+      border-radius: 6px; padding: 2px 7px; margin-bottom: 4px;
+      margin-right: 4px; letter-spacing: 0.02em;
+    }
+    .badge-today    { background: #fde8e8; color: #e84040; }
+    .badge-tomorrow { background: #fef3c7; color: #d97706; }
+    .badge-future   { background: #e84040; color: #fff; }
+    .badge-overdue  { background: #1a5c38; color: #fff; }
+
+    #photo-file-input { display: none; }
+
+    /* ── GRADE (fat) MODE ── */
+    .page.fat { gap: 12px; }
+
+    /* task becomes taller — fixed height so the right-side photo can fill it */
+    .page.fat .task { min-height: 90px; }
+
+    /* text row: same as normal, photo zone stays absolutely on the right */
+    /* (no change needed to task-main padding — right padding already set) */
+
+    /* photo zone: same absolute positioning, but taller to fill the whole card */
+    .page.fat .task-photo-zone {
+      width: 90px;  /* wider in fat mode */
+    }
+
+    /* thumbnail grows to fill the whole zone height */
+    .page.fat .task-thumb {
+      width: 80px;
+      height: 70px;
+      border-radius: 10px;
+    }
+
+    /* text row right padding matches wider zone */
+    .page.fat .task-main { padding-right: 100px; }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+
+    /* ── DONE DIVIDER ── */
+    .done-divider {
+      display: flex; align-items: center; gap: 10px;
+      margin: 10px 0 4px;
+      color: var(--text); font-size: 12px; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .done-divider::before, .done-divider::after {
+      content: ''; flex: 1; height: 2.5px; background: var(--text); border-radius: 2px;
+    }
+    /* ── TOAST ── */
+    #done-toast {
+      position: fixed;
+      bottom: 110px; left: 20px; right: 20px;
+      background: #1a7a40;
+      color: #fff;
+      border-radius: 14px;
+      padding: 14px 18px;
+      display: flex; align-items: center; gap: 12px;
+      z-index: 300;
+      box-shadow: 0 8px 32px rgba(26,122,64,0.35);
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: opacity 0.22s, transform 0.22s;
+    }
+    #done-toast.show { opacity: 1; transform: translateY(0); }
+    #done-toast .toast-icon {
+      width: 26px; height: 26px; border-radius: 50%;
+      background: rgba(255,255,255,0.2);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    #done-toast .toast-text { font-size: 14px; font-weight: 500; line-height: 1.3; flex: 1; }
+    #done-toast .toast-sub { font-size: 11px; opacity: 0.72; margin-top: 2px; }
+
+    /* ── CAT CONTEXT MENU ── */
+    #cat-menu-backdrop {
+      position: fixed; inset: 0; z-index: 150;
+      background: rgba(0,0,0,0.18);
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.18s;
+    }
+    #cat-menu-backdrop.show { opacity: 1; pointer-events: all; }
+    #cat-menu {
+      position: absolute;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+      overflow: hidden;
+      min-width: 180px;
+      transform: scale(0.9);
+      transform-origin: top center;
+      transition: transform 0.18s cubic-bezier(0.34,1.56,0.64,1), opacity 0.15s;
+      opacity: 0;
+    }
+    #cat-menu-backdrop.show #cat-menu { transform: scale(1); opacity: 1; }
+    .cat-menu-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 15px 20px;
+      font-size: 15px; font-weight: 500;
+      cursor: pointer; color: var(--text);
+      transition: background 0.12s;
+      border: none; background: none; width: 100%; text-align: left;
+      font-family: 'DM Sans', sans-serif;
+    }
+    .cat-menu-item:active { background: #f5f5f5; }
+    .cat-menu-item.danger { color: #e84040; }
+    .cat-menu-sep { height: 1px; background: #f0f0f0; margin: 0; }
+    /* rename inline input on tab */
+    .tab.renaming { padding: 0; }
+    .tab-rename-input {
+      background: transparent; border: none; outline: none;
+      font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500;
+      color: #fff; width: 80px; text-align: center;
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <header>
+    <div class="header-row">
+      <div></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+        <button id="edit-btn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          Editar
+        </button>
+        <button id="delete-btn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+          Excluir
+        </button>
+        <button id="export-btn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Exportar
+        </button>
+        <div style="position:relative;">
+          <button id="emoji-sort-btn">🌍</button>
+          <div id="emoji-sort-panel">
+            <button class="emoji-sort-chip" data-emoji="🌍">🌍</button>
+            <button class="emoji-sort-chip" data-emoji="📱">📱</button>
+            <button class="emoji-sort-chip" data-emoji="🏠">🏠</button>
+            <button class="emoji-sort-chip" data-emoji="📅" id="date-sort-chip">📅</button>
+          </div>
+        </div>
+        <button id="import-btn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 16 12 21 17 16"/><line x1="12" y1="21" x2="12" y2="9"/></svg>
+          Importar
+        </button>
+        <button id="grade-btn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>
+          </svg>
+          Grade
+        </button>
+        <button id="clear-btn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.51"/>
+          </svg>
+          Limpar
+        </button>
+      </div>
+    </div>
+    <div class="tabs-scroll" id="tabs-scroll" style="display:none"></div>
+    <div class="cat-avatars" id="cat-avatars"></div>
+    <div class="dots" id="dots"></div>
+  </header>
+
+  <div class="carousel-outer" id="carousel-outer">
+    <div class="carousel-track" id="carousel-track"></div>
+  </div>
+</div>
+
+<div id="add-bar">
+  <textarea id="new-task" placeholder="Nova tarefa…" autocomplete="off" spellcheck="false" rows="1"></textarea>
+  <button id="add-btn">+</button>
+</div>
+
+<input type="file" id="avatar-file-input" accept="image/*" />
+
+<!-- EDIT TASK MODAL -->
+<div id="edit-modal-backdrop">
+  <div class="modal">
+    <h3>Editar tarefa</h3>
+    <textarea class="modal-input" id="edit-task-in" placeholder="Descrição da tarefa…" autocomplete="off" spellcheck="false" style="resize:none;overflow-y:hidden;min-height:48px;line-height:1.4;"></textarea>
+    <div class="section-label" style="margin-top:4px;">Data <span style="font-weight:400;text-transform:none;letter-spacing:0;color:#b0b0b0;font-size:11px;">(opcional)</span></div>
+    <div class="date-picker-row">
+      <button class="date-chip" id="edit-date-chip-today">Hoje</button>
+      <button class="date-chip" id="edit-date-chip-tomorrow">Amanhã</button>
+      <button class="date-chip" id="edit-date-chip-custom">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        Outra data
+      </button>
+      <button class="date-chip date-chip-clear" id="edit-date-chip-clear" style="display:none">✕ Limpar</button>
+    </div>
+    <input type="date" id="edit-date-input" style="display:none; width:100%; padding:10px 14px; border:1.5px solid #e8e8e8; border-radius:12px; font-family:'DM Sans',sans-serif; font-size:15px; margin-bottom:14px; background:var(--bg); color:var(--text); outline:none;" />
+    <div id="edit-date-preview" class="date-preview" style="display:none;"></div>
+    <button class="modal-confirm" id="edit-confirm-btn">Salvar</button>
+  </div>
+</div>
+
+<!-- DELETE CONFIRM MODAL -->
+<div id="delete-modal-backdrop">
+  <div class="modal">
+    <h3>Excluir tarefa</h3>
+    <p class="delete-confirm-text">Tem certeza que deseja excluir:<br><span class="delete-task-name" id="delete-task-name"></span></p>
+    <div class="delete-btn-row">
+      <button class="delete-cancel-btn" id="delete-cancel-btn">Cancelar</button>
+      <button class="delete-confirm-btn" id="delete-confirm-btn">Excluir</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD TASK MODAL -->
+<div class="modal-backdrop" id="modal">
+  <div class="modal">
+    <h3 id="modal-title">Adicionar tarefa</h3>
+    <input class="modal-input" id="modal-task-in" placeholder="Descrição da tarefa…" autocomplete="off" spellcheck="false" />
+    <div class="section-label" id="cat-label">Categoria</div>
+    <div class="modal-cats" id="modal-cats"></div>
+    <div class="new-cat-row" id="new-cat-row" style="display:none">
+      <input class="new-cat-input" id="new-cat-in" placeholder="Nome da categoria…" />
+      <button class="new-cat-ok" id="new-cat-ok">OK</button>
+    </div>
+    <div class="section-label" style="margin-top:4px;">Data <span style="font-weight:400;text-transform:none;letter-spacing:0;color:#b0b0b0;font-size:11px;">(opcional)</span></div>
+    <div class="date-picker-row">
+      <button class="date-chip" id="date-chip-today">Hoje</button>
+      <button class="date-chip" id="date-chip-tomorrow">Amanhã</button>
+      <button class="date-chip" id="date-chip-custom">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        Outra data
+      </button>
+      <button class="date-chip date-chip-clear" id="date-chip-clear" style="display:none">✕ Limpar</button>
+    </div>
+    <input type="date" id="modal-date-input" style="display:none; width:100%; padding:10px 14px; border:1.5px solid #e8e8e8; border-radius:12px; font-family:'DM Sans',sans-serif; font-size:15px; margin-bottom:14px; background:var(--bg); color:var(--text); outline:none;" />
+    <div id="modal-date-preview" class="date-preview" style="display:none;"></div>
+    <button class="modal-confirm" id="modal-confirm">Adicionar</button>
+  </div>
+</div>
+
+<!-- PHOTO FULLSCREEN VIEWER -->
+<div id="photo-viewer">
+  <button id="photo-viewer-close">✕</button>
+  <img id="photo-viewer-img" src="" alt="" />
+</div>
+
+<input type="file" id="photo-file-input" accept="image/*" />
+<input type="file" id="import-file-input" accept=".json" />
+<div id="cat-menu-backdrop">
+  <div id="cat-menu">
+    <button class="cat-menu-item" id="cat-menu-rename">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+      Renomear
+    </button>
+    <div class="cat-menu-sep"></div>
+    <button class="cat-menu-item danger" id="cat-menu-delete">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+      Excluir
+    </button>
+  </div>
+</div>
+
+<div id="done-toast"><div class="toast-icon"><svg width="13" height="13" viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="1.5 6 4.5 9 10.5 3"/></svg></div><div><div class="toast-text" id="toast-text"></div><div class="toast-sub">Tarefa concluída ✓</div></div></div>
+
+
+<script>
+// ── STATE ──
+let data = {
+  cats: ['TAREFAS'],
+  tasks: [],
+  catAvatars: {}
+};
+
+// ── IndexedDB: persiste todo o estado incluindo fotos grandes ──
+const DB_NAME = 'tarefasApp';
+const DB_STORE = 'state';
+const DB_KEY = 'appState';
+let db = null;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    if (db) return resolve(db);
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = e => e.target.result.createObjectStore(DB_STORE);
+    req.onsuccess = e => { db = e.target.result; resolve(db); };
+    req.onerror = () => reject(req.error);
+  });
+}
+
+let cur = 0;
+let gradeMode = false;
+const TODAS = 'TODAS';
+
+function uid() { return Math.random().toString(36).slice(2,10); }
+function save() {
+  openDB().then(db => {
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    tx.objectStore(DB_STORE).put(data, DB_KEY);
+  }).catch(() => {});
+}
+function allCats() { return [...data.cats]; }
+
+// ── DOM ──
+const tabsEl       = document.getElementById('tabs-scroll');
+const dotsEl       = document.getElementById('dots');
+const trackEl      = document.getElementById('carousel-track');
+const outerEl      = document.getElementById('carousel-outer');
+const modalEl      = document.getElementById('modal');
+const modalTitleEl = document.getElementById('modal-title');
+const taskInEl     = document.getElementById('modal-task-in');
+const catLabelEl   = document.getElementById('cat-label');
+const modalCatsEl  = document.getElementById('modal-cats');
+const newCatRow    = document.getElementById('new-cat-row');
+const newCatIn     = document.getElementById('new-cat-in');
+const newCatOk     = document.getElementById('new-cat-ok');
+const modalBtn     = document.getElementById('modal-confirm');
+const newTaskIn    = document.getElementById('new-task');
+const addBtn       = document.getElementById('add-btn');
+const clearBtn     = document.getElementById('clear-btn');
+const gradeBtn     = document.getElementById('grade-btn');
+const photoViewer  = document.getElementById('photo-viewer');
+const photoViewImg = document.getElementById('photo-viewer-img');
+const photoViewClose = document.getElementById('photo-viewer-close');
+const photoFileIn  = document.getElementById('photo-file-input');
+const avatarFileIn = document.getElementById('avatar-file-input');
+const avatarsEl    = document.getElementById('cat-avatars');
+let pendingAvatarCat = null;
+
+function renderAvatars() {
+  avatarsEl.innerHTML = '';
+  allCats().forEach((cat, i) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'cat-avatar-wrap' + (i === cur ? ' active' : '');
+
+    const circle = document.createElement('div');
+    circle.className = 'cat-avatar';
+
+    const photo = data.catAvatars[cat];
+    if (photo) {
+      const img = document.createElement('img');
+      img.src = photo; img.alt = cat;
+      circle.appendChild(img);
+    } else {
+      const ghost = document.createElement('div');
+      ghost.className = 'cat-avatar-ghost';
+      ghost.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#999" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
+      circle.appendChild(ghost);
+    }
+
+    // Long press → menu de contexto (renomear/excluir)
+    let lpTimer = null;
+    let didLp = false;
+    const startLp = () => { didLp = false; lpTimer = setTimeout(() => { didLp = true; openCatMenu(cat, wrap); }, 500); };
+    const clearLp = () => clearTimeout(lpTimer);
+    circle.addEventListener('touchstart', startLp, { passive: true });
+    circle.addEventListener('touchend',   clearLp, { passive: true });
+    circle.addEventListener('touchmove',  clearLp, { passive: true });
+    circle.addEventListener('mousedown',  startLp);
+    circle.addEventListener('mouseup',    clearLp);
+
+    // Tap simples → navega; se já ativo, abre upload de foto
+    circle.addEventListener('click', () => {
+      if (didLp) return;
+      if (i === cur) {
+        // já está nessa aba → abre upload
+        pendingAvatarCat = cat;
+        avatarFileIn.value = '';
+        avatarFileIn.click();
+      } else {
+        // navega para a aba
+        goTo(i);
+      }
+    });
+
+    const label = document.createElement('div');
+    label.className = 'cat-avatar-label';
+    label.textContent = cat;
+
+    wrap.appendChild(circle);
+    wrap.appendChild(label);
+    avatarsEl.appendChild(wrap);
+  });
+
+  // Botão "+" nova categoria
+  const addWrap = document.createElement('div');
+  addWrap.className = 'cat-avatar-wrap';
+  const addCircle = document.createElement('div');
+  addCircle.className = 'cat-avatar';
+  addCircle.style.cssText = 'border: 1.5px dashed #c8c8c8; background: transparent;';
+  addCircle.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#c8c8c8" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
+  addCircle.onclick = () => openNewCatModal();
+  const addLabel = document.createElement('div');
+  addLabel.className = 'cat-avatar-label';
+  addLabel.textContent = 'Nova';
+  addWrap.appendChild(addCircle);
+  addWrap.appendChild(addLabel);
+  avatarsEl.appendChild(addWrap);
+}
+
+avatarFileIn.addEventListener('change', () => {
+  const file = avatarFileIn.files[0];
+  if (!file || !pendingAvatarCat) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    data.catAvatars[pendingAvatarCat] = e.target.result;
+    save();
+    renderAvatars();
+    pendingAvatarCat = null;
+  };
+  reader.readAsDataURL(file);
+});
+
+const editBtn      = document.getElementById('edit-btn');
+const deleteBtn    = document.getElementById('delete-btn');
+const editModalEl  = document.getElementById('edit-modal-backdrop');
+const editTaskIn   = document.getElementById('edit-task-in');
+const editConfirmBtn = document.getElementById('edit-confirm-btn');
+const deleteModalEl  = document.getElementById('delete-modal-backdrop');
+const deleteTaskNameEl = document.getElementById('delete-task-name');
+const deleteCancelBtn  = document.getElementById('delete-cancel-btn');
+const deleteConfirmBtn = document.getElementById('delete-confirm-btn');
+
+// ID da última tarefa tocada (marcada ou desmarcada)
+let lastTouchedId = null;
+
+
+const toastEl    = document.getElementById('done-toast');
+const toastText  = document.getElementById('toast-text');
+let toastTimer   = null;
+
+function showDoneToast(text) {
+  toastText.textContent = text;
+  toastEl.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000);
+}
+
+// ── RENDER ──
+function render() {
+  cur = Math.max(0, Math.min(cur, allCats().length - 1));
+  renderTabs(); renderAvatars(); renderDots(); renderPages(); setTrack(false);
+}
+
+function scrollToTask(id) {
+  requestAnimationFrame(() => {
+    const el = document.querySelector(`[data-task-id="${id}"]`);
+    if (!el) return;
+    const page = el.closest('.page');
+    if (page) {
+      const elTop = el.offsetTop;
+      const pageH = page.clientHeight;
+      const elH = el.offsetHeight;
+      page.scrollTo({ top: elTop - pageH / 2 + elH / 2, behavior: 'smooth' });
+    }
+  });
+}
+
+function renderTabs() {
+  tabsEl.innerHTML = '';
+  allCats().forEach((c, i) => {
+    const b = document.createElement('button');
+    b.className = 'tab' + (i === cur ? ' active' : '');
+    b.textContent = c;
+    b.onclick = () => goTo(i);
+    // Long press to open context menu
+    b.addEventListener('touchstart', () => {
+      longPressTimer = setTimeout(() => { openCatMenu(c, b); }, 500);
+    }, { passive: true });
+    b.addEventListener('touchend', () => clearTimeout(longPressTimer), { passive: true });
+    b.addEventListener('touchmove', () => clearTimeout(longPressTimer), { passive: true });
+    b.addEventListener('mousedown', () => {
+      longPressTimer = setTimeout(() => { openCatMenu(c, b); }, 500);
+    });
+    b.addEventListener('mouseup', () => clearTimeout(longPressTimer));
+    tabsEl.appendChild(b);
+  });
+  const plus = document.createElement('button');
+  plus.className = 'tab-add'; plus.textContent = '+';
+  plus.onclick = () => openNewCatModal();
+  tabsEl.appendChild(plus);
+  const active = tabsEl.children[cur];
+  if (active) active.scrollIntoView({ inline:'center', behavior:'smooth', block:'nearest' });
+}
+
+function renderDots() {
+  dotsEl.innerHTML = '';
+  allCats().forEach((_,i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === cur ? ' active' : '');
+    dotsEl.appendChild(d);
+  });
+}
+
+function renderPages() {
+  trackEl.innerHTML = '';
+  const SPECIAL_EMOJIS = ['🌍','📱','🏠'];
+  function hasSpecialEmoji(t) { return SPECIAL_EMOJIS.some(e => t.text.includes(e)); }
+  function isFutureDue(t) { return t.dueDate && !isToday(t.dueDate) && !isTomorrow(t.dueDate); }
+
+  allCats().forEach(cat => {
+    const page = document.createElement('div');
+    page.className = 'page' + (gradeMode ? ' fat' : '');
+    const catTasks = data.tasks.filter(t => t.cat === cat);
+
+    if (!catTasks.length) {
+      page.innerHTML = `<div class="empty"><span class="empty-icon">○</span>Nenhuma tarefa em<br><b>${esc(cat)}</b></div>`;
+    } else {
+      const allPending = catTasks.filter(t => !t.done);
+      const done       = catTasks.filter(t => t.done).sort((a,b) => (b.doneAt||0) - (a.doneAt||0));
+
+      // 4 grupos em ordem de prioridade:
+      const g0 = allPending.filter(t => t.dueDate && t.dueDate < todayStr());              // vencidas → topo absoluto
+      const g1 = allPending.filter(t => !isUrgent(t) && !hasSpecialEmoji(t) && !isFutureDue(t) && !(t.dueDate && t.dueDate < todayStr())); // sem emoji/data
+      const g2 = allPending.filter(t => isUrgent(t));                                             // hoje / amanhã
+      const g3 = allPending.filter(t => !isUrgent(t) && hasSpecialEmoji(t) && !(t.dueDate && t.dueDate < todayStr()));                      // emojis especiais
+      const g4 = allPending.filter(t => !isUrgent(t) && !hasSpecialEmoji(t) && isFutureDue(t) && !(t.dueDate && t.dueDate < todayStr()));   // data futura
+
+      [...g0, ...g1, ...g2, ...g3, ...g4].forEach(t => page.appendChild(makeTaskEl(t)));
+
+      if (done.length) {
+        const div = document.createElement('div');
+        div.className = 'done-divider';
+        div.id = 'done-divider';
+        div.textContent = 'Concluídas';
+        page.appendChild(div);
+        done.forEach(t => page.appendChild(makeTaskEl(t)));
+      }
+    }
+    trackEl.appendChild(page);
+  });
+}
+
+function linkifyText(rawText) {
+  const urlRegex = /(https?:\/\/[^\s]+)/g;
+  const parts = rawText.split(urlRegex);
+  return parts.map((part, i) => {
+    if (i % 2 === 1) {
+      // É uma URL
+      let display = part;
+      try {
+        const u = new URL(part);
+        display = u.hostname.replace(/^www\./, '') + (u.pathname !== '/' ? u.pathname : '');
+      } catch(e) {}
+      if (display.length > 40) display = display.slice(0, 38) + '…';
+      return `<a class="task-link" href="${part}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${esc(display)}</a>`;
+    }
+    return esc(part);
+  }).join('');
+}
+
+function renderTaskLabel(text, done) {
+  const heart = '🖤';
+  const idx = text.indexOf(heart);
+  if (idx === -1) return linkifyText(text);
+  const before = linkifyText(text.slice(0, idx));
+  const after  = linkifyText(text.slice(idx + heart.length));
+  const hidden = done ? '' : ' style="opacity:0;user-select:none;pointer-events:none;"';
+  return `${before}<span style="opacity:0.2">${heart}</span><span class="heart-secret"${hidden}>${after}</span>`;
+}
+
+function makeTaskEl(t) {
+  const el = document.createElement('div');
+  const urgent = isUrgent(t);
+  const todayDue = t.dueDate && isToday(t.dueDate) && !t.done;
+  const tomorrowDue = t.dueDate && isTomorrow(t.dueDate) && !t.done;
+  let cls = 'task' + (t.done ? ' done' : '');
+  if (todayDue) cls += ' urgent';
+  else if (tomorrowDue) cls += ' urgent-tomorrow';
+  el.className = cls;
+  el.dataset.taskId = t.id;
+
+  // Date badge
+  const overdueDue = t.dueDate && !t.done && t.dueDate < todayStr();
+  const dateBadge = (t.dueDate && !t.done)
+    ? `<span class="task-date-badge ${todayDue ? 'badge-today' : tomorrowDue ? 'badge-tomorrow' : overdueDue ? 'badge-overdue' : 'badge-future'}">${formatDateLabel(t.dueDate)}</span>`
+    : '';
+
+  // ── MAIN ROW (tap = toggle done) ──
+  const main = document.createElement('div');
+  main.className = 'task-main';
+  main.innerHTML = `
+    <div class="task-check">
+      <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="1.5 6 4.5 9 10.5 3"/>
+      </svg>
+    </div>
+    <span class="task-label">${dateBadge}${renderTaskLabel(t.text, t.done)}</span>`;
+  el.appendChild(main);
+
+  function updateSecretText(done) {
+    const secret = el.querySelector('.heart-secret');
+    if (!secret) return;
+    if (done) {
+      secret.removeAttribute('style');
+    } else {
+      secret.style.opacity = '0';
+      secret.style.userSelect = 'none';
+      secret.style.pointerEvents = 'none';
+    }
+  }
+
+  function toggleDone(e, fromCheck) {
+    if (e && e.target && e.target.closest('.task-photo-zone')) return;
+    const task = data.tasks.find(x => x.id === t.id);
+    if (!task) return;
+    task.done = !task.done;
+    task.doneAt = task.done ? Date.now() : null;
+    lastTouchedId = task.id;
+    save();
+    el.classList.toggle('done', task.done);
+    updateSecretText(task.done);
+
+    // highlight last action
+    clearLastHighlights();
+    if (task.done) {
+      el.classList.add('last-done');
+      lastDoneEl = el;
+    } else {
+      el.classList.add('last-undone');
+      lastUndoneEl = el;
+    }
+
+    // Reorder only when tapped from the check circle
+    if (fromCheck) {
+      const page = el.closest('.page');
+      if (!page) return;
+      if (task.done) {
+        // Ensure divider exists
+        let divider = page.querySelector('#done-divider');
+        if (!divider) {
+          divider = document.createElement('div');
+          divider.className = 'done-divider';
+          divider.id = 'done-divider';
+          divider.textContent = 'Concluídas';
+          // Insert divider before the first done task, or at end
+          const firstDone = [...page.querySelectorAll('.task.done')].find(n => n !== el);
+          if (firstDone) page.insertBefore(divider, firstDone);
+          else page.appendChild(divider);
+        }
+        // Insert newly done task right after the divider
+        if (divider.nextSibling) page.insertBefore(el, divider.nextSibling);
+        else page.appendChild(el);
+        showDoneToast(task.text);
+      } else {
+        // Newly undone: restore to original position among pending tasks
+        // Remove divider if no done tasks remain
+        const dividerEl = page.querySelector('#done-divider');
+        if (dividerEl && page.querySelectorAll('.task.done').length === 0) dividerEl.remove();
+        // pending tasks excluding self, sorted by order desc (newest first = top)
+        const otherPending = [...page.querySelectorAll('.task:not(.done)')].filter(n => n !== el);
+        const myOrder = task.order ?? 0;
+        let inserted = false;
+        for (const node of otherPending) {
+          const nodeTask = data.tasks.find(x => x.id === node.dataset.taskId);
+          // insert before the first node that has lower order (older) than me
+          if (nodeTask && (nodeTask.order ?? 0) < myOrder) {
+            page.insertBefore(el, node);
+            inserted = true;
+            break;
+          }
+        }
+        if (!inserted) {
+          // I'm the oldest pending — go just before first done, or end
+          const firstDone = page.querySelector('.task.done');
+          if (firstDone) page.insertBefore(el, firstDone);
+          else page.appendChild(el);
+        }
+      }
+    }
+  }
+
+  main.addEventListener('click', e => {
+    e.stopPropagation();
+    // task-check has pointer-events:none so we detect by x position — leftmost ~50px = check zone
+    const rect = main.getBoundingClientRect();
+    const fromCheck = (e.clientX - rect.left) < 50;
+    toggleDone(null, fromCheck);
+  });
+
+  // tap on task background (fat mode empty area) — never reorders
+  el.addEventListener('click', e => toggleDone(e, false));
+
+  // ── PHOTO ZONE (always present on the right) ──
+  const zone = document.createElement('div');
+  zone.className = 'task-photo-zone';
+
+  if (t.photo) {
+    // show thumbnail
+    const thumb = document.createElement('div');
+    thumb.className = 'task-thumb';
+    const img = document.createElement('img');
+    img.src = t.photo; img.alt = '';
+    thumb.appendChild(img);
+    zone.appendChild(thumb);
+
+    // tap zone = open viewer
+    zone.addEventListener('click', e => { e.stopPropagation(); openPhotoViewer(t.photo); });
+  } else {
+    // ghost camera icon
+    const ghost = document.createElement('div');
+    ghost.className = 'photo-icon-ghost';
+    ghost.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+      <circle cx="12" cy="13" r="4"/>
+    </svg>`;
+    zone.appendChild(ghost);
+
+    // simple click = pick photo
+    zone.addEventListener('click', e => { e.stopPropagation(); pickPhoto(t.id); });
+  }
+
+  el.appendChild(zone);
+  return el;
+}
+
+function setTrack(anim = true) {
+  if (!anim) trackEl.style.transition = 'none';
+  trackEl.style.transform = `translateX(${-cur * 100}vw)`;
+  if (!anim) requestAnimationFrame(() => trackEl.style.transition = '');
+}
+
+function goTo(i) {
+  cur = i; renderTabs(); renderAvatars(); renderDots(); setTrack(true);
+}
+
+// ── PHOTO ──
+let pendingPhotoId = null;
+
+function pickPhoto(taskId) {
+  pendingPhotoId = taskId;
+  photoFileIn.value = ''; photoFileIn.click();
+}
+
+photoFileIn.addEventListener('change', () => {
+  const file = photoFileIn.files[0];
+  if (!file || !pendingPhotoId) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const task = data.tasks.find(t => t.id === pendingPhotoId);
+    if (task && !task.photo) { task.photo = e.target.result; save(); render(); }
+    pendingPhotoId = null;
+  };
+  reader.readAsDataURL(file);
+});
+
+function openPhotoViewer(src) {
+  photoViewImg.src = src;
+  photoViewer.classList.add('show');
+}
+photoViewClose.onclick = () => photoViewer.classList.remove('show');
+photoViewer.addEventListener('click', e => {
+  if (e.target === photoViewer) photoViewer.classList.remove('show');
+});
+
+// ── SWIPE ──
+const SWIPE_START = 18;
+const SWIPE_COMMIT = 67;
+const SWIPE_RESIST = 0.35;
+
+let tx0 = 0, ty0 = 0, swiping = false, base = 0;
+
+outerEl.addEventListener('touchstart', e => {
+  const touch = e.touches[0];
+  tx0 = touch.clientX; ty0 = touch.clientY;
+  base = -cur * window.innerWidth;
+  swiping = false;
+}, { passive: true });
+
+outerEl.addEventListener('touchmove', e => {
+  const dx = e.touches[0].clientX - tx0;
+  const dy = e.touches[0].clientY - ty0;
+  if (!swiping) {
+    if (Math.abs(dx) < SWIPE_START) return;
+    if (Math.abs(dy) > Math.abs(dx) * 0.7) return;
+    swiping = true;
+  }
+  trackEl.style.transition = 'none';
+  trackEl.style.transform = `translateX(${base + dx * SWIPE_RESIST}px)`;
+}, { passive: true });
+
+outerEl.addEventListener('touchend', e => {
+  if (!swiping) return;
+  const dx = e.changedTouches[0].clientX - tx0;
+  if (dx < -SWIPE_COMMIT && cur < allCats().length - 1) cur++;
+  else if (dx > SWIPE_COMMIT && cur > 0) cur--;
+  swiping = false;
+  trackEl.style.transition = '';
+  renderTabs(); renderAvatars(); renderDots(); setTrack(true);
+}, { passive: true });
+
+let lastDoneEl = null;
+let lastUndoneEl = null;
+
+function clearLastHighlights() {
+  if (lastDoneEl)   { lastDoneEl.classList.remove('last-done');   lastDoneEl = null; }
+  if (lastUndoneEl) { lastUndoneEl.classList.remove('last-undone'); lastUndoneEl = null; }
+}
+let selCat = null, modalMode = 'task';
+let renameMode = false, renamingCat = null;
+let selDate = null; // 'YYYY-MM-DD' or null
+
+// ── DATE HELPERS ──
+function todayStr() {
+  const d = new Date(); 
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function tomorrowStr() {
+  const d = new Date(); d.setDate(d.getDate()+1);
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function isUrgent(task) {
+  if (!task.dueDate || task.done) return false;
+  const t = todayStr(); const tm = tomorrowStr();
+  return task.dueDate === t || task.dueDate === tm;
+}
+function isToday(dateStr) { return dateStr === todayStr(); }
+function isTomorrow(dateStr) { return dateStr === tomorrowStr(); }
+function formatDateLabel(dateStr) {
+  if (!dateStr) return '';
+  if (isToday(dateStr)) return '📅 Hoje';
+  if (isTomorrow(dateStr)) return '📅 Amanhã';
+  const [y,m,d] = dateStr.split('-');
+  return '📅 ' + d + '/' + m + '/' + y;
+}
+
+const modalDateInput   = document.getElementById('modal-date-input');
+const modalDatePreview = document.getElementById('modal-date-preview');
+const dateChipToday    = document.getElementById('date-chip-today');
+const dateChipTomorrow = document.getElementById('date-chip-tomorrow');
+const dateChipCustom   = document.getElementById('date-chip-custom');
+const dateChipClear    = document.getElementById('date-chip-clear');
+
+function setSelDate(val) {
+  selDate = val;
+  // update chip states — detecta hoje/amanhã mesmo vindo do input customizado
+  [dateChipToday, dateChipTomorrow, dateChipCustom].forEach(c => c.classList.remove('selected'));
+  if (!val) {
+    // nada selecionado
+  } else if (val === todayStr()) {
+    dateChipToday.classList.add('selected');
+  } else if (val === tomorrowStr()) {
+    dateChipTomorrow.classList.add('selected');
+  } else {
+    dateChipCustom.classList.add('selected');
+  }
+  // preview
+  if (val) {
+    modalDatePreview.textContent = formatDateLabel(val);
+    modalDatePreview.style.display = '';
+    dateChipClear.style.display = '';
+  } else {
+    modalDatePreview.style.display = 'none';
+    dateChipClear.style.display = 'none';
+  }
+}
+
+dateChipToday.onclick    = () => setSelDate(todayStr());
+dateChipTomorrow.onclick = () => setSelDate(tomorrowStr());
+dateChipCustom.onclick = () => {
+  modalDateInput.value = ''; // limpa pra garantir que change dispara mesmo se escolher hoje/amanhã
+  modalDateInput.style.display = 'block';
+  setTimeout(() => { modalDateInput.focus(); modalDateInput.click(); }, 50);
+};
+dateChipClear.onclick = () => setSelDate(null);
+modalDateInput.addEventListener('change', () => {
+  if (modalDateInput.value) {
+    setSelDate(modalDateInput.value);
+    modalDateInput.style.display = 'none';
+  }
+});
+modalDateInput.addEventListener('input', () => {
+  if (modalDateInput.value) {
+    setSelDate(modalDateInput.value);
+    modalDateInput.style.display = 'none';
+  }
+});
+
+function openTaskModal(prefill = '') {
+  modalMode = 'task';
+  modalTitleEl.textContent = 'Adicionar tarefa';
+  taskInEl.style.display = ''; catLabelEl.style.display = '';
+  modalBtn.textContent = 'Adicionar';
+  taskInEl.value = prefill;
+  const curCat = allCats()[cur];
+  selCat = (curCat && curCat !== TODAS) ? curCat : (data.cats[0] || null);
+  newCatRow.style.display = 'none'; newCatIn.value = '';
+  setSelDate(null);
+  renderChips(); modalEl.classList.add('show');
+  setTimeout(() => taskInEl.focus(), 280);
+}
+function openNewCatModal() {
+  modalMode = 'newcat';
+  modalTitleEl.textContent = 'Nova categoria';
+  taskInEl.style.display = 'none'; catLabelEl.style.display = 'none';
+  modalCatsEl.innerHTML = ''; modalBtn.textContent = 'Criar';
+  newCatRow.style.display = 'flex'; newCatIn.value = '';
+  modalEl.classList.add('show');
+  setTimeout(() => newCatIn.focus(), 280);
+}
+function renderChips() {
+  modalCatsEl.innerHTML = '';
+  // normal cats
+  data.cats.forEach(c => {
+    const ch = document.createElement('button');
+    ch.className = 'modal-cat-chip' + (c === selCat ? ' selected' : '');
+    ch.textContent = c;
+    ch.onclick = () => { selCat = c; renderChips(); };
+    modalCatsEl.appendChild(ch);
+  });
+  const plus = document.createElement('button');
+  plus.className = 'modal-cat-chip new-chip'; plus.textContent = '+ Nova';
+  plus.onclick = () => {
+    const open = newCatRow.style.display !== 'none';
+    newCatRow.style.display = open ? 'none' : 'flex';
+    if (!open) setTimeout(() => newCatIn.focus(), 80);
+  };
+  modalCatsEl.appendChild(plus);
+}
+newCatOk.onclick = () => {
+  const name = newCatIn.value.trim(); if (!name) return;
+  if (!data.cats.includes(name)) { data.cats.push(name); save(); }
+  selCat = name; newCatIn.value = ''; newCatRow.style.display = 'none'; renderChips();
+};
+newCatIn.addEventListener('keydown', e => { if (e.key === 'Enter') newCatOk.click(); });
+modalBtn.onclick = () => {
+  if (renameMode) {
+    const newName = newCatIn.value.trim();
+    if (newName && newName !== renamingCat && !data.cats.includes(newName)) {
+      data.cats = data.cats.map(c => c === renamingCat ? newName : c);
+      data.tasks = data.tasks.map(t => t.cat === renamingCat ? { ...t, cat: newName } : t);
+      if (data.catAvatars[renamingCat]) {
+        data.catAvatars[newName] = data.catAvatars[renamingCat];
+        delete data.catAvatars[renamingCat];
+      }
+      save();
+    }
+    renameMode = false; renamingCat = null;
+    closeModal(); render(); return;
+  }
+  if (modalMode === 'newcat') {
+    const name = newCatIn.value.trim();
+    if (name && !data.cats.includes(name)) { data.cats.push(name); save(); cur = allCats().indexOf(name); }
+    closeModal(); render(); return;
+  }
+  const text = taskInEl.value.trim(); if (!text) { taskInEl.focus(); return; }
+  if (!selCat) return;
+  const newId = uid();
+  data.tasks.unshift({ id:newId, text, cat:selCat, done:false, photo:null, doneAt:null, order:Date.now(), dueDate: selDate || null });
+  save(); cur = allCats().indexOf(selCat); closeModal(); render();
+  if (selDate) scrollToTask(newId);
+};
+function closeModal() { modalEl.classList.remove('show'); newTaskIn.value = ''; renameMode = false; renamingCat = null; setSelDate(null); modalDateInput.style.display = 'none'; }
+modalEl.addEventListener('click', e => { if (e.target === modalEl) closeModal(); });
+
+function handleAdd() {
+  const text = newTaskIn.value.trim();
+  if (text) {
+    const cat = allCats()[cur];
+    data.tasks.unshift({ id:uid(), text, cat, done:false, photo:null, doneAt:null, order:Date.now() });
+    save(); newTaskIn.value = ''; newTaskIn.style.height = 'auto'; render();
+  } else {
+    openTaskModal('');
+  }
+}
+
+addBtn.onclick = handleAdd;
+newTaskIn.addEventListener('input', () => {
+  newTaskIn.style.height = 'auto';
+  newTaskIn.style.height = newTaskIn.scrollHeight + 'px';
+});
+clearBtn.onclick = () => {
+  const cat = allCats()[cur];
+  if (cat === 'TAREFAS') {
+    if (!confirm('Limpar todas as tarefas concluídas de TAREFAS?')) return;
+    if (!confirm('Tem certeza? Essa ação não pode ser desfeita.')) return;
+  }
+  data.tasks = data.tasks.map(t => t.cat === cat ? { ...t, done:false, doneAt:null } : t);
+  save(); render();
+};
+gradeBtn.onclick = () => {
+  gradeMode = !gradeMode;
+  gradeBtn.classList.toggle('active', gradeMode);
+  render();
+};
+
+// ── EDITAR TAREFA ──
+// ── EDIT DATE PICKER ──
+const editDateInput      = document.getElementById('edit-date-input');
+const editDatePreview    = document.getElementById('edit-date-preview');
+const editDateChipToday  = document.getElementById('edit-date-chip-today');
+const editDateChipTomorrow = document.getElementById('edit-date-chip-tomorrow');
+const editDateChipCustom = document.getElementById('edit-date-chip-custom');
+const editDateChipClear  = document.getElementById('edit-date-chip-clear');
+let editSelDate = null;
+
+function setEditSelDate(val) {
+  editSelDate = val;
+  [editDateChipToday, editDateChipTomorrow, editDateChipCustom].forEach(c => c.classList.remove('selected'));
+  if (!val) { /* nada */ }
+  else if (val === todayStr()) editDateChipToday.classList.add('selected');
+  else if (val === tomorrowStr()) editDateChipTomorrow.classList.add('selected');
+  else editDateChipCustom.classList.add('selected');
+  if (val) {
+    editDatePreview.textContent = formatDateLabel(val);
+    editDatePreview.style.display = '';
+    editDateChipClear.style.display = '';
+  } else {
+    editDatePreview.style.display = 'none';
+    editDateChipClear.style.display = 'none';
+  }
+}
+editDateChipToday.onclick    = () => setEditSelDate(todayStr());
+editDateChipTomorrow.onclick = () => setEditSelDate(tomorrowStr());
+editDateChipCustom.onclick   = () => {
+  editDateInput.value = '';
+  editDateInput.style.display = 'block';
+  setTimeout(() => { editDateInput.focus(); editDateInput.click(); }, 50);
+};
+editDateChipClear.onclick = () => setEditSelDate(null);
+editDateInput.addEventListener('change', () => {
+  if (editDateInput.value) { setEditSelDate(editDateInput.value); editDateInput.style.display = 'none'; }
+});
+editDateInput.addEventListener('input', () => {
+  if (editDateInput.value) { setEditSelDate(editDateInput.value); editDateInput.style.display = 'none'; }
+});
+
+editBtn.onclick = () => {
+  const task = lastTouchedId ? data.tasks.find(t => t.id === lastTouchedId) : null;
+  if (!task) { showDoneToast('Nenhuma tarefa selecionada'); return; }
+  editTaskIn.value = task.text;
+  setEditSelDate(task.dueDate || null);
+  editDateInput.style.display = 'none';
+  editModalEl.classList.add('show');
+  setTimeout(() => {
+    editTaskIn.style.height = 'auto';
+    editTaskIn.style.height = editTaskIn.scrollHeight + 'px';
+    editTaskIn.focus();
+  }, 280);
+};
+editConfirmBtn.onclick = () => {
+  const task = data.tasks.find(t => t.id === lastTouchedId);
+  if (!task) return;
+  const newText = editTaskIn.value.trim();
+  if (!newText) { editTaskIn.focus(); return; }
+  task.text = newText;
+  task.dueDate = editSelDate || null;
+  const scrollId = task.id;
+  save(); render();
+  if (editSelDate) scrollToTask(scrollId);
+  editModalEl.classList.remove('show');
+  setEditSelDate(null);
+  editDateInput.style.display = 'none';
+};
+editTaskIn.addEventListener('keydown', e => { if (e.key === 'Enter') e.stopPropagation(); });
+editTaskIn.addEventListener('input', () => {
+  editTaskIn.style.height = 'auto';
+  editTaskIn.style.height = editTaskIn.scrollHeight + 'px';
+});
+editModalEl.addEventListener('click', e => {
+  if (e.target === editModalEl) {
+    editModalEl.classList.remove('show');
+    setEditSelDate(null);
+    editDateInput.style.display = 'none';
+  }
+});
+
+// ── EXCLUIR TAREFA ──
+let deleteStep = 0; // 0 = idle, 1 = primeira confirmação
+deleteBtn.onclick = () => {
+  const task = lastTouchedId ? data.tasks.find(t => t.id === lastTouchedId) : null;
+  if (!task) { showDoneToast('Nenhuma tarefa selecionada'); return; }
+  deleteStep = 1;
+  deleteTaskNameEl.textContent = task.text;
+  deleteModalEl.classList.add('show');
+};
+deleteCancelBtn.onclick = () => {
+  deleteStep = 0;
+  deleteModalEl.classList.remove('show');
+};
+deleteConfirmBtn.onclick = () => {
+  if (deleteStep === 1) {
+    // Segunda confirmação: muda o botão
+    deleteStep = 2;
+    deleteConfirmBtn.textContent = 'Sim, excluir definitivamente';
+    deleteConfirmBtn.style.background = '#b81c1c';
+    return;
+  }
+  if (deleteStep === 2) {
+    data.tasks = data.tasks.filter(t => t.id !== lastTouchedId);
+    lastTouchedId = null;
+    save(); render();
+    deleteStep = 0;
+    deleteConfirmBtn.textContent = 'Excluir';
+    deleteConfirmBtn.style.background = '';
+    deleteModalEl.classList.remove('show');
+  }
+};
+deleteModalEl.addEventListener('click', e => {
+  if (e.target === deleteModalEl) {
+    deleteStep = 0;
+    deleteConfirmBtn.textContent = 'Excluir';
+    deleteConfirmBtn.style.background = '';
+    deleteModalEl.classList.remove('show');
+  }
+});
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+
+// ── CAT CONTEXT MENU ──
+const catMenuBackdrop = document.getElementById('cat-menu-backdrop');
+const catMenu = document.getElementById('cat-menu');
+const catMenuRename = document.getElementById('cat-menu-rename');
+const catMenuDelete = document.getElementById('cat-menu-delete');
+let menuTargetCat = null;
+let menuTargetTabEl = null;
+let longPressTimer = null;
+
+function openCatMenu(catName, tabEl) {
+  menuTargetCat = catName;
+  menuTargetTabEl = tabEl;
+  // Position menu below the tab
+  const rect = tabEl.getBoundingClientRect();
+  catMenu.style.left = Math.min(rect.left, window.innerWidth - 200) + 'px';
+  catMenu.style.top = (rect.bottom + 8) + 'px';
+  catMenuBackdrop.classList.add('show');
+}
+
+function closeCatMenu() {
+  catMenuBackdrop.classList.remove('show');
+  menuTargetCat = null;
+  menuTargetTabEl = null;
+}
+
+catMenuBackdrop.addEventListener('click', e => {
+  if (e.target === catMenuBackdrop) closeCatMenu();
+});
+
+catMenuDelete.addEventListener('click', () => {
+  if (!menuTargetCat) return;
+  // Remove category, its tasks and its avatar
+  data.cats = data.cats.filter(c => c !== menuTargetCat);
+  data.tasks = data.tasks.filter(t => t.cat !== menuTargetCat);
+  delete data.catAvatars[menuTargetCat];
+  save();
+  cur = Math.max(0, Math.min(cur, allCats().length - 1));
+  closeCatMenu();
+  render();
+});
+
+catMenuRename.addEventListener('click', () => {
+  if (!menuTargetCat) return;
+  const oldName = menuTargetCat;
+  closeCatMenu();
+  // Open the existing new-cat modal reused for renaming
+  renameMode = true;
+  renamingCat = oldName;
+  modalTitleEl.textContent = 'Renomear categoria';
+  taskInEl.style.display = 'none'; catLabelEl.style.display = 'none';
+  modalCatsEl.innerHTML = '';
+  newCatRow.style.display = 'flex';
+  newCatIn.value = oldName;
+  modalBtn.textContent = 'Renomear';
+  modalEl.classList.add('show');
+  setTimeout(() => { newCatIn.focus(); newCatIn.select(); }, 280);
+});
+
+// Attach long-press to tabs inside renderTabs
+
+// ── EXPORT / IMPORT ──
+const exportBtn     = document.getElementById('export-btn');
+const emojiSortBtn  = document.getElementById('emoji-sort-btn');
+const emojiSortPanel = document.getElementById('emoji-sort-panel');
+
+emojiSortBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  emojiSortPanel.classList.toggle('show');
+});
+document.addEventListener('click', e => {
+  if (!emojiSortPanel.contains(e.target) && e.target !== emojiSortBtn) {
+    emojiSortPanel.classList.remove('show');
+  }
+});
+document.querySelectorAll('.emoji-sort-chip').forEach(chip => {
+  chip.addEventListener('click', e => {
+    e.stopPropagation();
+    const emoji = chip.dataset.emoji;
+    const cat = allCats()[cur];
+
+    if (emoji === '📅') {
+      const SPECIAL = ['🌍','📱','🏠'];
+      const FAR_FUTURE = '9999-12-31';
+      const catPending = data.tasks.filter(t => t.cat === cat && !t.done);
+      const catOthers  = data.tasks.filter(t => !(t.cat === cat && !t.done));
+      // Sem emoji ficam no topo, depois ordena por data
+      catPending.sort((a, b) => {
+        const aNoEmoji = !SPECIAL.some(e => a.text.includes(e)) && !a.dueDate;
+        const bNoEmoji = !SPECIAL.some(e => b.text.includes(e)) && !b.dueDate;
+        if (aNoEmoji && !bNoEmoji) return -1;
+        if (!aNoEmoji && bNoEmoji) return 1;
+        const da = a.dueDate || FAR_FUTURE;
+        const db = b.dueDate || FAR_FUTURE;
+        return da < db ? -1 : da > db ? 1 : 0;
+      });
+      const baseOrder = Date.now() + catPending.length * 1000;
+      catPending.forEach((t, i) => { t.order = baseOrder - i * 100; });
+      data.tasks = [...catPending, ...catOthers];
+    } else {
+      // Pendentes desta categoria que contêm o emoji
+      const matching = data.tasks.filter(t => t.cat === cat && !t.done && t.text.includes(emoji));
+      const others   = data.tasks.filter(t => !(t.cat === cat && !t.done && t.text.includes(emoji)));
+      const baseOrder = Date.now() + matching.length * 1000;
+      matching.forEach((t, i) => { t.order = baseOrder - i * 100; });
+      data.tasks = [...matching, ...others];
+    }
+
+    save(); render();
+    emojiSortPanel.classList.remove('show');
+  });
+});
+const importBtn     = document.getElementById('import-btn');
+const importFileIn  = document.getElementById('import-file-input');
+
+exportBtn.addEventListener('click', async () => {
+  const payload = JSON.stringify(data, null, 2);
+  const today = new Date();
+  const dd = String(today.getDate()).padStart(2,'0');
+  const mm = String(today.getMonth()+1).padStart(2,'0');
+  const yyyy = today.getFullYear();
+  const defaultName = `tarefas___${dd}-${mm}-${yyyy}.json`;
+
+  if (window.showSaveFilePicker) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: defaultName,
+        types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }]
+      });
+      const writable = await handle.createWritable();
+      await writable.write(payload);
+      await writable.close();
+      showDoneToast('Backup salvo!');
+    } catch (e) {
+      if (e.name !== 'AbortError') {
+        // fallback se der erro
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = defaultName; a.click();
+        URL.revokeObjectURL(url);
+      }
+    }
+  } else {
+    // fallback para browsers sem suporte
+    const blob = new Blob([payload], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = defaultName; a.click();
+    URL.revokeObjectURL(url);
+  }
+});
+
+importBtn.addEventListener('click', () => {
+  importFileIn.value = '';
+  importFileIn.click();
+});
+
+importFileIn.addEventListener('change', () => {
+  const file = importFileIn.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const imported = JSON.parse(e.target.result);
+      if (!imported.tasks || !imported.cats) throw new Error('Formato inválido');
+      // Merge: add imported tasks/cats that don't exist yet
+      const LEGACY_CATS = ['Pessoal', 'Trabalho', 'Saúde'];
+      imported.cats.forEach(c => {
+        if (LEGACY_CATS.includes(c) && !imported.tasks.some(t => t.cat === c)) return;
+        if (!data.cats.includes(c)) data.cats.push(c);
+      });
+      const existingIds = new Set(data.tasks.map(t => t.id));
+      imported.tasks.forEach((t, i) => {
+        if (!existingIds.has(t.id)) {
+          // Normaliza campos que podem estar ausentes em backups antigos
+          if (!t.id) t.id = uid();
+          if (t.photo === undefined) t.photo = null;
+          if (t.doneAt === undefined) t.doneAt = null;
+          if (t.order === undefined) t.order = Date.now() - i * 1000;
+          if (t.dueDate === undefined) t.dueDate = null;
+          data.tasks.push(t);
+        }
+      });
+      // Merge avatares
+      if (imported.catAvatars) {
+        if (!data.catAvatars) data.catAvatars = {};
+        Object.entries(imported.catAvatars).forEach(([cat, photo]) => {
+          if (!data.catAvatars[cat]) data.catAvatars[cat] = photo;
+        });
+      }
+      save();
+      cur = 0;
+      render();
+      showDoneToast('Importação concluída!');
+    } catch(err) {
+      alert('Erro ao importar: arquivo inválido.');
+    }
+  };
+  reader.readAsText(file);
+});
+
+
+
+// ── BLOQUEAR ATUALIZAÇÃO DE PÁGINA ──
+document.addEventListener('keydown', e => {
+  if (e.key === 'F5' || (e.ctrlKey && e.key === 'r') || (e.metaKey && e.key === 'r')) {
+    e.preventDefault();
+  }
+});
+// Bloqueia beforeunload para avisar se tentar fechar/atualizar
+window.addEventListener('beforeunload', e => {
+  e.preventDefault();
+  e.returnValue = '';
+});
+
+// ── SERVICE WORKER ──
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js');
+  });
+}
+
+// ── CARREGAR ESTADO SALVO ──
+openDB().then(db => {
+  return new Promise(resolve => {
+    const tx = db.transaction(DB_STORE, 'readonly');
+    const req = tx.objectStore(DB_STORE).get(DB_KEY);
+    req.onsuccess = () => {
+      const saved = req.result;
+      if (saved && saved.cats) {
+        data = saved;
+        // Garantir que a categoria TAREFAS existe
+        if (!data.cats.includes('TAREFAS')) data.cats.unshift('TAREFAS');
+        // Garantir catAvatars existe
+        if (!data.catAvatars) data.catAvatars = {};
+        // Garantir campos novos em tarefas antigas
+        data.tasks.forEach((t, i) => {
+          if (!t.id) t.id = uid();
+          if (t.photo === undefined) t.photo = null;
+          if (t.doneAt === undefined) t.doneAt = null;
+          if (t.order === undefined) t.order = Date.now() - i * 1000;
+          if (t.dueDate === undefined) t.dueDate = null;
+        });
+      }
+      resolve();
+    };
+    req.onerror = () => resolve();
+  });
+}).catch(() => {}).finally(() => {
+  render();
+});
+
+// Salva ao fechar/minimizar
+window.addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') save();
+  if (document.visibilityState === 'visible') render();
+});
+
+// Checa datas a cada 5 minutos (útil se o app ficar aberto à meia-noite)
+setInterval(() => render(), 5 * 60 * 1000);
+</script>
+</body>
+</html>
